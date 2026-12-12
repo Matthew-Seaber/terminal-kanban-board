@@ -1,5 +1,6 @@
 use crossterm::event::{self, Event, KeyEventKind};
 use ratatui::DefaultTerminal;
+use jiff::{Timestamp, ToSpan};
 
 use crate::task::{Status, Task};
 use crate::{events, ui, storage};
@@ -42,6 +43,7 @@ impl App {
             id: self.next_task_id,
             title: title,
             status: new_status,
+            same_status_since: Timestamp::now(),
         };
 
         self.selected_task_id = Some(new_task.id);
@@ -196,6 +198,18 @@ pub fn run(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
     for task in storage::get_tasks() {
         app.next_task_id = app.next_task_id.max(task.id + 1);
         app.tasks.push(task);
+    }
+
+    let expired_task_ids: Vec<u16> = app
+        .tasks
+        .iter()
+        .filter(|task| task.same_status_since < Timestamp::now() - 72.hours() && task.status == Status::Done)
+        .map(|task| task.id)
+        .collect();
+
+    for id in expired_task_ids {
+        app.selected_task_id = Some(id);
+        app.delete_task();
     }
 
     loop {
