@@ -6,7 +6,7 @@ pub enum Status {
 }
 
 pub struct Task {
-    pub id: u32,
+    pub id: u16,
     pub title: String,
     pub status: Status,
 }

@@ -1,15 +1,15 @@
+use crate::task::{Status, Task};
 use crate::{events, ui};
-use crate::task::{Task, Status};
 
-use ratatui::DefaultTerminal;
 use crossterm::event::{self, Event, KeyEventKind};
+use ratatui::DefaultTerminal;
 
 pub struct App {
     pub tasks: Vec<Task>,
     pub selected_task_id: Option<u16>,
     pub input_buffer: String,
     pub is_adding_task: bool,
-    pub is_editing_task: bool,
+    pub is_editing_task_name: bool,
     pub is_moving_task: bool,
     next_task_id: u16,
 }
@@ -21,9 +21,152 @@ impl App {
             selected_task_id: None,
             input_buffer: String::new(),
             is_adding_task: false,
-            is_editing_task: false,
+            is_editing_task_name: false,
             is_moving_task: false,
             next_task_id: 1,
+        }
+    }
+
+    pub fn add_task(&mut self, title: String) {
+        let new_task = Task {
+            id: self.next_task_id,
+            title: title,
+            status: Status::ToDo,
+        };
+
+        self.selected_task_id = Some(new_task.id);
+        self.tasks.push(new_task);
+        self.next_task_id += 1;
+    }
+
+    pub fn edit_task_name(&mut self, new_title: String) {
+        if let Some(id) = self.selected_task_id {
+            for task in &mut self.tasks {
+                if task.id == id {
+                    task.title = new_title;
+                    break;
+                }
+            }
+        }
+    }
+
+    pub fn delete_task(&mut self) {
+        if let Some(id) = self.selected_task_id {
+            self.tasks.retain(|task| task.id != id);
+            self.selected_task_id = None;
+        }
+    }
+
+    pub fn move_task(&mut self, direction: i8) {
+        let Some(id) = self.selected_task_id else {
+            return;
+        };
+        let Some(task) = self.tasks.iter_mut().find(|task| task.id == id) else {
+            return;
+        };
+
+        task.status = match (task.status, direction) {
+            (Status::ToDo, 1) => Status::InProgress,
+            (Status::InProgress, -1) => Status::ToDo,
+            (Status::InProgress, 1) => Status::Done,
+            (Status::Done, -1) => Status::InProgress,
+            (status, _) => status,
+        };
+    }
+
+    pub fn move_selection_vertical(&mut self, amount: i16) {
+        let Some(current_id) = self.selected_task_id else {
+            self.selected_task_id = self.tasks.first().map(|task| task.id);
+
+            return;
+        };
+
+        let Some(current_task) = self.tasks.iter().find(|task| task.id == current_id) else {
+            self.selected_task_id = None;
+
+            return;
+        };
+
+        let status = current_task.status;
+
+        let current_status_task_ids: Vec<u16> = self
+            .tasks
+            .iter()
+            .filter(|task| task.status == status)
+            .map(|task| task.id)
+            .collect();
+
+        let Some(index) = current_status_task_ids.iter().position(|id| *id == current_id) else {
+            return;
+        };
+
+        let next_index = if amount < 0 {
+            index.saturating_sub(amount.unsigned_abs() as usize)
+        } else {
+            index.saturating_add(amount as usize).min(current_status_task_ids.len() - 1)
+        };
+
+        self.selected_task_id = Some(current_status_task_ids[next_index]);
+    }
+
+    pub fn move_selection_horizontal(&mut self, amount: i16) {
+        let Some(current_id) = self.selected_task_id else {
+            self.selected_task_id = if amount < 0 {
+                self.tasks.last().map(|task| task.id)
+            } else {
+                self.tasks.first().map(|task| task.id)
+            };
+
+            return;
+        };
+
+        let Some(current_task) = self.tasks.iter().find(|task| task.id == current_id) else {
+            self.selected_task_id = None;
+
+            return;
+        };
+
+        let current_status = current_task.status;
+        let current_row = self
+            .tasks
+            .iter()
+            .filter(|task| task.status == current_status)
+            .position(|task| task.id == current_id)
+            .unwrap_or(0);
+
+        let direction = amount.signum();
+        let statuses = [Status::ToDo, Status::InProgress, Status::Done];
+        let Some(current_column) = statuses.iter().position(|status| *status == current_status) else {
+            return;
+        };
+
+        let next_status = if direction > 0 {
+            statuses
+                .iter()
+                .skip(current_column + 1)
+                .find(|status| self.tasks.iter().any(|task| task.status == **status))
+        } else if direction < 0 {
+            statuses[..current_column]
+                .iter()
+                .rev()
+                .find(|status| self.tasks.iter().any(|task| task.status == **status))
+        } else {
+            None
+        };
+
+        let Some(next_status) = next_status.copied() else {
+            return;
+        };
+
+        let task_ids: Vec<u16> = self
+            .tasks
+            .iter()
+            .filter(|task| task.status == next_status)
+            .map(|task| task.id)
+            .collect();
+        
+        if !task_ids.is_empty() {
+            self.selected_task_id = Some(task_ids[current_row.min(task_ids.len() - 1)]);
         }
     }
 }
@@ -32,7 +175,7 @@ pub fn run(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
     let mut app = App::new();
 
     loop {
-        terminal.draw(ui::render)?;
+        terminal.draw(|frame| ui::render(frame, &app))?;
 
         if let Event::Key(key) = event::read()? {
             if key.kind == KeyEventKind::Press {

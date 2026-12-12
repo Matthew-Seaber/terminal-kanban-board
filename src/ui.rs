@@ -1,6 +1,23 @@
-use ratatui::{Frame, layout::{Alignment, Constraint, Direction, Layout}, text::{Line, Span}, widgets::{Block, Borders, Paragraph}};
+use crate::app::App;
+use crate::task::Status;
 
-pub fn render(frame: &mut Frame) {
+use ratatui::{Frame, layout::{Alignment, Constraint, Direction, Layout}, style::{Modifier, Style}, text::{Line, Span}, widgets::{Block, Borders, Paragraph}};
+
+fn get_tasks_by_status(app: &App, status: Status) -> Vec<Line<'static>> {
+    app.tasks.iter().filter(|task| task.status == status).map(
+        |task| {
+            let selected = Some(task.id) == app.selected_task_id;
+
+            if selected {
+                Line::from(format!("> {}", task.title))
+            } else {
+                Line::from(format!("  {}", task.title))
+            }
+        }
+    ).collect()
+}
+
+pub fn render(frame: &mut Frame, app: &App) {
     let sections = Layout::default().direction(Direction::Vertical).constraints([
         Constraint::Length(3), // Header
         Constraint::Min(0), // Main board area
@@ -20,15 +37,45 @@ pub fn render(frame: &mut Frame) {
         Constraint::Percentage(33),
     ]).split(sections[1]);
 
-    let todo = Block::default().title(" To Do ").borders(Borders::ALL);
-    let in_progress = Block::default().title(" In Progress ").borders(Borders::ALL);
-    let done = Block::default().title(" Done ").borders(Borders::ALL);
+    let todo = Paragraph::new(get_tasks_by_status(app, Status::ToDo)).block(Block::default().title(" To Do ").borders(Borders::ALL));
+    let in_progress = Paragraph::new(get_tasks_by_status(app, Status::InProgress)).block(Block::default().title(" In Progress ").borders(Borders::ALL));
+    let done = Paragraph::new(get_tasks_by_status(app, Status::Done)).block(Block::default().title(" Done ").borders(Borders::ALL));
 
     frame.render_widget(todo, columns[0]);
     frame.render_widget(in_progress, columns[1]);
     frame.render_widget(done, columns[2]);
 
-    let footer = Paragraph::new("[A] Add Task | [E] Edit Task | [D] Delete Task | [M] Move Task | [ESC] Quit").alignment(Alignment::Center);
+    let add_style = if app.is_adding_task {
+        Style::default().add_modifier(Modifier::BOLD | Modifier::UNDERLINED)
+    } else {
+        Style::default()
+    };
+
+    let edit_style = if app.is_editing_task_name {
+        Style::default().add_modifier(Modifier::BOLD | Modifier::UNDERLINED)
+    } else {
+        Style::default()
+    };
+
+    let move_style = if app.is_moving_task {
+        Style::default().add_modifier(Modifier::BOLD | Modifier::UNDERLINED)
+    } else {
+        Style::default()
+    };
+
+    let footer = Paragraph::new(Line::from(vec![
+        Span::styled("[A] Add Task", add_style),
+        Span::raw(" | "),
+        Span::styled("[E] Edit Task Name", edit_style),
+        Span::raw(" | [D] Delete Task | "),
+        Span::styled("[M] Move Task", move_style),
+        Span::raw(" | [ESC] "),
+        Span::raw(if app.is_adding_task || app.is_editing_task_name || app.is_moving_task {
+            "Cancel"
+        } else {
+            "Quit"
+        }),
+    ])).alignment(Alignment::Center);
 
     frame.render_widget(footer, sections[2]);
 }
