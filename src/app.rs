@@ -1,8 +1,8 @@
-use crate::task::{Status, Task};
-use crate::{events, ui};
-
 use crossterm::event::{self, Event, KeyEventKind};
 use ratatui::DefaultTerminal;
+
+use crate::task::{Status, Task};
+use crate::{events, ui, storage};
 
 pub struct App {
     pub tasks: Vec<Task>,
@@ -27,16 +27,28 @@ impl App {
         }
     }
 
+    pub fn save_tasks(&self) {
+        storage::save_tasks(&self.tasks);
+    }
+
     pub fn add_task(&mut self, title: String) {
+        let Some(new_status) = self.selected_task_id.and_then(|id| {
+            self.tasks.iter().find(|task| task.id == id).map(|task| task.status)
+        }).or(Some(Status::ToDo)) else {
+            return;
+        };
+
         let new_task = Task {
             id: self.next_task_id,
             title: title,
-            status: Status::ToDo,
+            status: new_status,
         };
 
         self.selected_task_id = Some(new_task.id);
         self.tasks.push(new_task);
         self.next_task_id += 1;
+
+        self.save_tasks();
     }
 
     pub fn edit_task_name(&mut self, new_title: String) {
@@ -48,6 +60,8 @@ impl App {
                 }
             }
         }
+
+        self.save_tasks();
     }
 
     pub fn delete_task(&mut self) {
@@ -55,6 +69,8 @@ impl App {
             self.tasks.retain(|task| task.id != id);
             self.selected_task_id = None;
         }
+
+        self.save_tasks();
     }
 
     pub fn move_task(&mut self, direction: i8) {
@@ -72,6 +88,8 @@ impl App {
             (Status::Done, -1) => Status::InProgress,
             (status, _) => status,
         };
+
+        self.save_tasks();
     }
 
     pub fn move_selection_vertical(&mut self, amount: i16) {
@@ -136,6 +154,7 @@ impl App {
 
         let direction = amount.signum();
         let statuses = [Status::ToDo, Status::InProgress, Status::Done];
+        
         let Some(current_column) = statuses.iter().position(|status| *status == current_status) else {
             return;
         };
@@ -173,6 +192,11 @@ impl App {
 
 pub fn run(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
     let mut app = App::new();
+
+    for task in storage::get_tasks() {
+        app.next_task_id = app.next_task_id.max(task.id + 1);
+        app.tasks.push(task);
+    }
 
     loop {
         terminal.draw(|frame| ui::render(frame, &app))?;
