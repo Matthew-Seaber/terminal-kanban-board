@@ -4,6 +4,10 @@ use crossterm::event::{KeyCode, KeyEvent};
 pub fn handle_key_press(app: &mut App, key: KeyEvent) -> bool {
     if app.is_moving_task {
         match key.code {
+            KeyCode::Char('m') => {
+                app.is_moving_task = false;
+            }
+
             KeyCode::Esc | KeyCode::Enter => app.is_moving_task = false,
             KeyCode::Left => app.move_task(-1),
             KeyCode::Right => app.move_task(1),
