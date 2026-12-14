@@ -2,13 +2,18 @@
 
 Written in Rust, this <1MB program helps you to manage your tasks directly in the terminal, with a simple user interface and keyboard shortcuts for peak efficiency.
 
+<picture>
+    <source srcset="images/program-preview.jpg" media="(orientation: portrait)" />
+    <img src="images/program-preview.jpg" alt="Screenshot of the Terminal Kanban Board in use" />
+</picture>
+
 ## How to access
 1. Download the latest release (v1.0-beta) on GitHub -->
 2. Click "Run anyway" if Windows Defender SmartScreen prevents the program from running (as seen below)
 
 <picture>
-    <source srcset="images/exe_instructions.jpg" media="(orientation: portrait)" />
-    <img src="images/exe_instructions.jpg" alt="Windows Defender SmartScreen prompt with correct option highlighted" />
+    <source srcset="images/exe-instructions.jpg" media="(orientation: portrait)" />
+    <img src="images/exe-instructions.jpg" alt="Windows Defender SmartScreen prompt with correct option highlighted" />
 </picture>
 
 ### OR
