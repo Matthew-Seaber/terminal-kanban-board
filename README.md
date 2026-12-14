@@ -1,4 +1,4 @@
-📋 Terminal Kanban Board
+# 📋 Terminal Kanban Board
 
 Written in Rust, this <1MB program helps you to manage your tasks directly in the terminal, with a simple user interface and keyboard shortcuts for peak efficiency.
 
